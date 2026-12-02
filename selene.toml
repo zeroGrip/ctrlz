@@ -1,0 +1,9 @@
+# `csp` is csp.yml in this directory. `--config` in the lint task keeps both
+# resolvable when selene is run from a subdirectory.
+std = "lua51+csp"
+
+[lints]
+# One-line guards (if x then return end) are the house style and stylua keeps them.
+multiple_statements = "allow"
+# Functions intentionally shadow the module-level `cfg` with the current car's storage.
+shadowing = "allow"

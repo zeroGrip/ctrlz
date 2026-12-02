@@ -1,0 +1,82 @@
+[tools]
+# Static analysis lives in Rust because luacheck needs luarocks, which mise
+# cannot install on this setup.
+"ubi:Kampfkarren/selene" = "0.32.0"
+# Pinned for reproducibility: the formatter and the watcher are also Rust
+# binaries, installed from the aqua registry.
+stylua = "2.6.0"
+watchexec = "2.8.0"
+
+[env]
+# The app folder inside Assetto Corsa. Set it in mise.local.toml (gitignored):
+#   [env]
+#   AC_APP_DIR = "/path/to/assettocorsa/apps/lua/CtrlZ"
+AC_APP_DIR = ""
+
+[tasks.sdk]
+description = "Link the CSP Lua SDK from the game into .sdk for LuaLS"
+run = """
+[ -n "$AC_APP_DIR" ] || { echo "AC_APP_DIR is not set: put it in mise.local.toml (see README)" >&2; exit 1; }
+acRoot="$(dirname "$(dirname "$(dirname "$AC_APP_DIR")")")"
+sdk="$acRoot/extension/internal/lua-sdk"
+[ -d "$sdk/ac_apps" ] || { echo "no lua-sdk at $sdk" >&2; exit 1; }
+rm -rf .sdk
+ln -s "$sdk" .sdk
+echo "linked .sdk -> $sdk"
+"""
+
+[tasks.build]
+description = "Assemble the shippable app into dist/"
+run = """
+rm -rf dist
+mkdir -p dist
+rsync -a src/ dist/
+"""
+
+[tasks.sync]
+description = "Build and copy the app into the Assetto Corsa folder"
+depends = ["build"]
+run = """
+[ -n "$AC_APP_DIR" ] || { echo "AC_APP_DIR is not set: put it in mise.local.toml (see README)" >&2; exit 1; }
+mkdir -p "$AC_APP_DIR"
+rsync -rt --delete dist/ "$AC_APP_DIR/"
+"""
+
+[tasks.package]
+description = "Build the Content Manager install zip into dist/"
+depends = ["build"]
+# Content Manager only recognises a Lua app archive that carries the
+# `apps/lua/<id>/...` path, not loose files in the archive root.
+run = """
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+dest="$tmp/apps/lua/CtrlZ"
+mkdir -p "$dest"
+cp dist/manifest.ini dist/CtrlZ.lua "$dest/"
+archive="$PWD/dist/CtrlZ.zip"
+rm -f "$archive"
+(cd "$tmp" && python3 -m zipfile -c "$archive" apps)
+echo "built dist/CtrlZ.zip"
+"""
+
+[tasks.watch]
+description = "Watch the sources and sync instantly with Assetto Corsa"
+run = """
+watchexec -c --debounce 150ms \
+  -w src -w mise.toml \
+  -- mise run sync
+"""
+
+[tasks.lint]
+description = "Static checks with selene (Lua 5.1 plus the CSP globals)"
+# --config makes selene resolve csp.yml relative to selene.toml instead of the
+# current directory, so `mise run lint` also works from a subdirectory.
+run = "selene --config {{config_root}}/selene.toml src"
+
+[tasks.fmt]
+description = "Format the sources with stylua"
+run = "stylua --config-path {{config_root}}/stylua.toml src"
+
+[tasks."fmt:check"]
+description = "Fail when a source is not stylua-formatted"
+run = "stylua --config-path {{config_root}}/stylua.toml --check src"

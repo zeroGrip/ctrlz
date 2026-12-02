@@ -1,0 +1,23 @@
+# Selene standard library for the CSP runtime: the globals CSP adds on top of
+# Lua 5.1. `std = "lua51+csp"` in selene.toml loads this file; the lint task
+# passes --config so it is found even when selene runs from a subdirectory.
+globals:
+  ac:
+    any: true
+  ui:
+    any: true
+  physics:
+    any: true
+  vec2:
+    any: true
+  vec3:
+    any: true
+  script:
+    any: true
+  # CSP math helpers, table.clear() and os.openURL() are not in the Lua 5.1 standard.
+  math:
+    property: new-fields
+  table:
+    property: new-fields
+  os:
+    property: new-fields

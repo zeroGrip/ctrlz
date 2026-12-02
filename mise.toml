@@ -1,7 +1,9 @@
 [tools]
 # Static analysis lives in Rust because luacheck needs luarocks, which mise
-# cannot install on this setup.
-"ubi:Kampfkarren/selene" = "0.32.0"
+# cannot install on this setup. `github:` is the current name of the old `ubi:`
+# backend, which mise removed in 2026.12.
+# The GitHub zip loses the executable bit; `rename_exe` restores it.
+"github:Kampfkarren/selene" = { version = "0.32.0", rename_exe = "selene" }
 # Pinned for reproducibility: the formatter and the watcher are also Rust
 # binaries, installed from the aqua registry.
 stylua = "2.6.0"
@@ -58,6 +60,26 @@ rm -f "$archive"
 (cd "$tmp" && python3 -m zipfile -c "$archive" apps)
 echo "built dist/CtrlZ.zip"
 """
+
+[tasks.verify]
+description = "Check the Content Manager archive layout in dist/CtrlZ.zip"
+run = '''
+python3 - <<'PY'
+import zipfile
+
+required = {
+    'apps/lua/CtrlZ/manifest.ini',
+    'apps/lua/CtrlZ/CtrlZ.lua',
+}
+with zipfile.ZipFile('dist/CtrlZ.zip') as archive:
+    names = archive.namelist()
+print('\n'.join(names))
+missing = required - set(names)
+if missing:
+    raise SystemExit(f'missing from archive: {sorted(missing)}')
+print('archive layout ok')
+PY
+'''
 
 [tasks.watch]
 description = "Watch the sources and sync instantly with Assetto Corsa"

@@ -24,58 +24,71 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Install tools
-        uses: jdx/mise-action@v4
-
-      - name: Lint and format check
-        run: |
-          mise run lint
-          mise run fmt:check
-
+      # Fail fast: a forgotten version bump must not pay for the toolchain,
+      # linting and packaging before it fails.
       - name: Read version from src/manifest.ini
         id: version
         run: |
-          set -euo pipefail
-          version="$(
-            grep -E '^[[:space:]]*VERSION[[:space:]]*=' src/manifest.ini \
-              | head -n1 \
-              | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]+$//' \
-              | tr -d '\r'
+          version="$(python3 - <<'PY'
+          import configparser
+
+          cp = configparser.ConfigParser(
+              inline_comment_prefixes=(';', '#'),
+              interpolation=None,
+          )
+          cp.read('src/manifest.ini', encoding='utf-8')
+          value = next(
+              (section['VERSION'].strip().strip('"\'') for section in cp.values() if 'VERSION' in section),
+              '',
+          )
+          if not value:
+              raise SystemExit('VERSION not found in src/manifest.ini')
+          print(value)
+          PY
           )"
-          if [ -z "$version" ]; then
-            echo "::error::VERSION not found in src/manifest.ini"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "CtrlZ version: $version"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "CtrlZ version: ${version}"
 
-      - name: Package
-        run: mise run package
-
-      - name: Verify archive layout
+      - name: Check tag and release do not exist
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          python3 -m zipfile -l dist/CtrlZ.zip
-          python3 - <<'PY'
-          import zipfile
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "::error::Release ${TAG} already exists. Bump VERSION in src/manifest.ini."
+            exit 1
+          fi
+          # A tag without a release still makes `gh release create` attach to
+          # that old tag instead of GITHUB_SHA, so check it explicitly.
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::Tag ${TAG} already exists. Bump VERSION in src/manifest.ini."
+            exit 1
+          fi
 
-          required = {
-              'apps/lua/CtrlZ/manifest.ini',
-              'apps/lua/CtrlZ/CtrlZ.lua',
-          }
-          with zipfile.ZipFile('dist/CtrlZ.zip') as archive:
-              names = set(archive.namelist())
-          missing = required - names
-          if missing:
-              raise SystemExit(f'missing from archive: {sorted(missing)}')
-          print('archive layout ok')
-          PY
+      - name: Install tools
+        uses: jdx/mise-action@v4
 
-      - name: Upload artifact
+      - name: Lint, format check, and package
+        run: |
+          set -euo pipefail
+          mise run lint
+          mise run fmt:check
+          mise run package
+
+      - name: Verify archive layout
+        run: mise run verify
+
+      # The release asset is the artifact when releasing; the workflow artifact
+      # is only the way to inspect a dry run.
+      - name: Upload artifact (dry run only)
+        if: inputs.release == false
         uses: actions/upload-artifact@v7
         with:
           name: CtrlZ-${{ steps.version.outputs.version }}
           path: dist/CtrlZ.zip
+          retention-days: 7
           if-no-files-found: error
 
       - name: Create GitHub Release
@@ -85,14 +98,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          tag="v${VERSION}"
-
-          if gh release view "${tag}" >/dev/null 2>&1; then
-            echo "::error::Release ${tag} already exists. Bump VERSION in src/manifest.ini before releasing."
-            exit 1
-          fi
-
-          gh release create "${tag}" dist/CtrlZ.zip \
+          gh release create "v${VERSION}" dist/CtrlZ.zip \
             --target "${GITHUB_SHA}" \
             --title "CtrlZ ${VERSION}" \
             --generate-notes \

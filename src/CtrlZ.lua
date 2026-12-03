@@ -123,11 +123,19 @@ end
 function script.windowMain()
     local cfg = settings()
 
+    -- Labels sit to the left of their controls so every widget can stretch to
+    -- the right edge of the window instead of being followed by a label.
+    ui.alignTextToFramePadding()
     ui.text('Key:')
     ui.sameLine()
-    recoverBtn:control(vec2(120, 22), nil, 'Not set')
+    recoverBtn:control(vec2(ui.availableSpaceX(), 22), nil, 'Not set')
 
-    ui.combo('Gear', gearLabels[clampGear(cfg.gear)], function()
+    ui.alignTextToFramePadding()
+    ui.text('Gear:')
+    ui.sameLine()
+    ui.setNextItemWidth(ui.availableSpaceX())
+    -- `##gear` keeps the combo ID stable without drawing a second label.
+    ui.combo('##gear', gearLabels[clampGear(cfg.gear)], function()
         for gear = MIN_GEAR, MAX_GEAR do
             if ui.selectable(gearLabels[gear], clampGear(cfg.gear) == gear) then
                 cfg.gear = gear

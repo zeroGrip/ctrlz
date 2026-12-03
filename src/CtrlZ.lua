@@ -5,9 +5,12 @@
 local DEFAULT_SPEED = 50
 local MAX_SPEED = 150
 local DEFAULT_GEAR = 1
+local MIN_GEAR = -1
+local MAX_GEAR = 4
 local AUTHOR_URL = 'https://github.com/zeroGrip'
 
-local gearLabels = { [0] = 'N', [1] = '1', [2] = '2', [3] = '3' }
+-- CSP uses -1 for reverse, 0 for neutral and positive values for forward gears.
+local gearLabels = { [-1] = 'R', [0] = 'N', [1] = '1', [2] = '2', [3] = '3', [4] = '4' }
 
 local recoverBtn = ac.ControlButton('__APP_CTRLZ_RECOVER')
 
@@ -22,8 +25,8 @@ local pendingGearTimer = 0
 
 local function clampGear(value)
     value = math.floor(tonumber(value) or DEFAULT_GEAR)
-    if value < 0 then return 0 end
-    if value > 3 then return 3 end
+    if value < MIN_GEAR then return MIN_GEAR end
+    if value > MAX_GEAR then return MAX_GEAR end
     return value
 end
 
@@ -94,7 +97,9 @@ local function recoverCar()
     -- setCarPosition takes the direction opposite to where the car should look:
     -- passing the travel direction here makes the car spawn rear-first.
     physics.setCarPosition(0, pos, vec3(-dir.x, -dir.y, -dir.z))
-    physics.setCarVelocity(0, dir * (clampSpeed(cfg.speed) / 3.6))
+    local speed = clampSpeed(cfg.speed) / 3.6
+    if gear < 0 then speed = -speed end
+    physics.setCarVelocity(0, dir * speed)
     physics.engageGear(0, gear)
 
     pendingGear = gear
@@ -123,7 +128,7 @@ function script.windowMain()
     recoverBtn:control(vec2(120, 22), nil, 'Not set')
 
     ui.combo('Gear', gearLabels[clampGear(cfg.gear)], function()
-        for gear = 0, 3 do
+        for gear = MIN_GEAR, MAX_GEAR do
             if ui.selectable(gearLabels[gear], clampGear(cfg.gear) == gear) then
                 cfg.gear = gear
             end

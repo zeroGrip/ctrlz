@@ -54,7 +54,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 dest="$tmp/apps/lua/CtrlZ"
 mkdir -p "$dest"
-cp dist/manifest.ini dist/CtrlZ.lua "$dest/"
+# Copy everything the build assembled, including the manifest icon.
+cp -a dist/. "$dest/"
 archive="$PWD/dist/CtrlZ.zip"
 rm -f "$archive"
 (cd "$tmp" && python3 -m zipfile -c "$archive" apps)
@@ -70,6 +71,7 @@ import zipfile
 required = {
     'apps/lua/CtrlZ/manifest.ini',
     'apps/lua/CtrlZ/CtrlZ.lua',
+    'apps/lua/CtrlZ/icon.png',
 }
 with zipfile.ZipFile('dist/CtrlZ.zip') as archive:
     names = archive.namelist()

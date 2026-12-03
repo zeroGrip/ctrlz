@@ -50,6 +50,7 @@ The sync only ever copies `dist/`, so the game folder is exactly what ships.
 ```
 src/manifest.ini   window and app registration
 src/CtrlZ.lua      entry point, recovery and settings UI
+src/icon.png       app icon referenced by the manifest
 dist/              build artifact (app folder + CtrlZ.zip), never edited by hand
 ```
 

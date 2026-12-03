@@ -143,10 +143,12 @@ function script.windowMain()
         end
     end)
 
+    ui.setNextItemWidth(ui.availableSpaceX())
     cfg.speed = ui.slider('##speed', clampSpeed(cfg.speed), 0, MAX_SPEED, 'Speed: %.0f km/h')
 
     local footer = 'by ZeroGrip'
     local footerSize = ui.measureText(footer)
-    ui.setCursor(vec2(ui.getCursorX() + ui.availableSpaceX() - footerSize.x, ui.windowHeight() - footerSize.y - 8))
+    -- Leave some air between the link and the bottom edge of the window.
+    ui.setCursor(vec2(ui.getCursorX() + ui.availableSpaceX() - footerSize.x, ui.windowHeight() - footerSize.y - 12))
     if ui.textHyperlink(footer) then os.openURL(AUTHOR_URL) end
 end
